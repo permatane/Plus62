@@ -1,0 +1,300 @@
+[
+    {
+        "url": "https://raw.githubusercontent.com/permatane/Plus62/builds/Animasu.cs3",
+        "status": 1,
+        "version": 12,
+        "name": "Animasu",
+        "internalName": "Animasu",
+        "authors": [
+            "Hexated"
+        ],
+        "fileSize": 29064,
+        "repositoryUrl": "https://github.com/permatane/Plus62",
+        "language": "id",
+        "tvTypes": [
+            "AnimeMovie",
+            "OVA",
+            "Anime"
+        ],
+        "iconUrl": "https://t2.gstatic.com/faviconV2?client=SOCIAL&type=FAVICON&fallback_opts=TYPE,SIZE,URL&url=https://v0.animasu.app&size=%size%",
+        "apiVersion": 1,
+        "fileHash": "sha256-c6eaf903054d908747a0b934edf5a3ad236dccc558d28a065b178c9168548828"
+    },
+    {
+        "url": "https://raw.githubusercontent.com/permatane/Plus62/builds/AnimeSailProvider.cs3",
+        "status": 1,
+        "version": 12,
+        "name": "AnimeSailProvider",
+        "internalName": "AnimeSailProvider",
+        "authors": [
+            "Hexated"
+        ],
+        "fileSize": 20754,
+        "repositoryUrl": "https://github.com/permatane/Plus62",
+        "language": "id",
+        "tvTypes": [
+            "AnimeMovie",
+            "Anime",
+            "OVA"
+        ],
+        "iconUrl": "https://t2.gstatic.com/faviconV2?client=SOCIAL&type=FAVICON&fallback_opts=TYPE,SIZE,URL&url=https://154.26.137.28&size=%size%",
+        "apiVersion": 1,
+        "fileHash": "sha256-fac2c26a6fc1a7c5eef5368bc28cbba1a43a5df38d13183538e52f6ce273e969"
+    },
+    {
+        "url": "https://raw.githubusercontent.com/permatane/Plus62/builds/Donghua.cs3",
+        "status": 1,
+        "version": 15,
+        "name": "Donghua",
+        "internalName": "Donghua",
+        "authors": [
+            "Matane"
+        ],
+        "fileSize": 108414,
+        "repositoryUrl": "https://github.com/permatane/Plus62",
+        "language": "id",
+        "tvTypes": [
+            "TvSeries",
+            "Anime"
+        ],
+        "iconUrl": "https://www.google.com/s2/favicons?domain=https://anichin.cafe&sz=%size%",
+        "apiVersion": 1,
+        "fileHash": "sha256-03046e14eb69bf5ad699f76ef27058500f718688cdc285de4e2ee0d356748eef"
+    },
+    {
+        "url": "https://raw.githubusercontent.com/permatane/Plus62/builds/Dutamovie.cs3",
+        "status": 1,
+        "version": 1,
+        "name": "Dutamovie",
+        "internalName": "Dutamovie",
+        "authors": [
+            "Asm0d3usX"
+        ],
+        "description": "DutaMovie - Streaming Movie and TV Series",
+        "fileSize": 29596,
+        "repositoryUrl": "https://github.com/permatane/Plus62",
+        "language": "id",
+        "tvTypes": [
+            "Movie",
+            "TvSeries",
+            "AsianDrama"
+        ],
+        "apiVersion": 1,
+        "fileHash": "sha256-f9f3b5e95b9a42c74cf11be1c8222369a9434dfdde2d77b3b3de258ef8213ce5"
+    },
+    {
+        "url": "https://raw.githubusercontent.com/permatane/Plus62/builds/FilmApik.cs3",
+        "status": 1,
+        "version": 1,
+        "name": "FilmApik",
+        "internalName": "FilmApik",
+        "authors": [
+            "Duro92",
+            "CodeSanzz"
+        ],
+        "description": "Filmapik",
+        "fileSize": 15176,
+        "repositoryUrl": "https://github.com/permatane/Plus62",
+        "language": "id",
+        "tvTypes": [
+            "AsianDrama",
+            "TvSeries",
+            "Movie"
+        ],
+        "iconUrl": "https://t2.gstatic.com/faviconV2?client=SOCIAL&type=FAVICON&fallback_opts=TYPE,SIZE,URL&url=https://filmapik.singles&size=%size%",
+        "apiVersion": 1,
+        "fileHash": "sha256-0c62fd7564ebe661016c47303078583011426f9723baab6f9467cef5c1bb0aa3"
+    },
+    {
+        "url": "https://raw.githubusercontent.com/permatane/Plus62/builds/Idlix.cs3",
+        "status": 1,
+        "version": 10,
+        "name": "Idlix",
+        "internalName": "Idlix",
+        "authors": [
+            "ExtremeBoy"
+        ],
+        "fileSize": 64910,
+        "repositoryUrl": "https://github.com/permatane/Plus62",
+        "language": "id",
+        "tvTypes": [
+            "Movie",
+            "TvSeries"
+        ],
+        "iconUrl": "https://www.google.com/s2/favicons?domain=https://z3.idlixku.com&sz=%size%",
+        "apiVersion": 1,
+        "fileHash": "sha256-5a2192327317e31e0850ead25a47e85d091a335f1cd801868df0b60bd18dfb63"
+    },
+    {
+        "url": "https://raw.githubusercontent.com/permatane/Plus62/builds/LayarKaca.cs3",
+        "status": 1,
+        "version": 3,
+        "name": "LayarKaca",
+        "internalName": "LayarKaca",
+        "authors": [
+            "Matane, kraptor, Phisher98, Hexated"
+        ],
+        "description": "Nonton dan download film & series terbaru di LK21. Streaming sub Indo gratis, kualitas HD. Tersedia drama Korea, anime, film barat, dan Asia lengkap!",
+        "fileSize": 24071,
+        "repositoryUrl": "https://github.com/permatane/Plus62",
+        "language": "id",
+        "tvTypes": [
+            "Movie",
+            "TvSeries"
+        ],
+        "iconUrl": "https://t0.gstatic.com/faviconV2?client=SOCIAL&type=FAVICON&fallback_opts=TYPE,SIZE,URL&url=https://tv7.lk21official.cc&size=256",
+        "apiVersion": 1,
+        "fileHash": "sha256-b140437e8f463321d642d4fff9490f561fcd7b1031db0cad5b48ed6c2dc5f1b3"
+    },
+    {
+        "url": "https://raw.githubusercontent.com/permatane/Plus62/builds/Moviebox.cs3",
+        "status": 1,
+        "version": 6,
+        "name": "Moviebox",
+        "internalName": "Moviebox",
+        "authors": [
+            "Matane,Asm0d3usX"
+        ],
+        "description": "Multi Language Movies and Series Provider",
+        "fileSize": 37021,
+        "repositoryUrl": "https://github.com/permatane/Plus62",
+        "language": "id",
+        "tvTypes": [
+            "Movie",
+            "TvSeries"
+        ],
+        "iconUrl": "https://www.google.com/s2/favicons?domain=https://moviebox.ph&sz=%size%",
+        "apiVersion": 1,
+        "fileHash": "sha256-87cd7e023e52f8ae44e0e4a83a14edee19d76b6d40e8d8bf89866a02efe6093c"
+    },
+    {
+        "url": "https://raw.githubusercontent.com/permatane/Plus62/builds/Ngefilm.cs3",
+        "status": 1,
+        "version": 8,
+        "name": "Ngefilm",
+        "internalName": "Ngefilm",
+        "authors": [
+            "Matane"
+        ],
+        "description": "Ngefilm",
+        "fileSize": 23512,
+        "repositoryUrl": "https://github.com/permatane/Plus62",
+        "language": "id",
+        "tvTypes": [
+            "AsianDrama",
+            "TvSeries",
+            "Movie"
+        ],
+        "iconUrl": "https://www.google.com/s2/favicons?domain=https://ngefilm21.pw&sz=%size%",
+        "apiVersion": 1,
+        "fileHash": "sha256-723cc62ed4069107c9f8c9963ed82c7e82903b0dd23ef8aade174056549a1b7f"
+    },
+    {
+        "url": "https://raw.githubusercontent.com/permatane/Plus62/builds/Nomat.cs3",
+        "status": 1,
+        "version": 4,
+        "name": "Nomat",
+        "internalName": "Nomat",
+        "authors": [
+            "Duro92"
+        ],
+        "description": "Nomat",
+        "fileSize": 20414,
+        "repositoryUrl": "https://github.com/permatane/Plus62",
+        "language": "id",
+        "tvTypes": [
+            "AsianDrama",
+            "TvSeries",
+            "Movie"
+        ],
+        "iconUrl": "https://t2.gstatic.com/faviconV2?client=SOCIAL&type=FAVICON&fallback_opts=TYPE,SIZE,URL&url=https://nomat.site&size=%size%",
+        "apiVersion": 1,
+        "fileHash": "sha256-c3074cf6cbc2e9b09d75476cb876a3d3a154465a841581a66e22a336bfaec30d"
+    },
+    {
+        "url": "https://raw.githubusercontent.com/permatane/Plus62/builds/Nontonanime.cs3",
+        "status": 1,
+        "version": 23,
+        "name": "Nontonanime",
+        "internalName": "Nontonanime",
+        "authors": [
+            "Hexated, Matane"
+        ],
+        "fileSize": 22170,
+        "repositoryUrl": "https://github.com/permatane/Plus62",
+        "language": "id",
+        "tvTypes": [
+            "AnimeMovie",
+            "Anime",
+            "OVA"
+        ],
+        "iconUrl": "https://www.google.com/s2/favicons?domain=nontonanimeid.org&sz=%size%",
+        "apiVersion": 1,
+        "fileHash": "sha256-7c24ea7621337d35536f81729a8d4684b5476717f3b050410e23efb694edb776"
+    },
+    {
+        "url": "https://raw.githubusercontent.com/permatane/Plus62/builds/Oploverz.cs3",
+        "status": 1,
+        "version": 3,
+        "name": "Oploverz",
+        "internalName": "Oploverz",
+        "authors": [
+            "ExtremeBoy"
+        ],
+        "fileSize": 33811,
+        "repositoryUrl": "https://github.com/permatane/Plus62",
+        "language": "id",
+        "tvTypes": [
+            "AnimeMovie",
+            "OVA",
+            "Anime"
+        ],
+        "iconUrl": "https://www.google.com/s2/favicons?domain=https://oploverz.ch&sz=%size%",
+        "apiVersion": 1,
+        "fileHash": "sha256-429531ef7f4dcf21032784517f7e7c0b094a5d2695f7a51ccbbd171fa1b2dd20"
+    },
+    {
+        "url": "https://raw.githubusercontent.com/permatane/Plus62/builds/Pusatfilm.cs3",
+        "status": 1,
+        "version": 11,
+        "name": "Pusatfilm",
+        "internalName": "Pusatfilm",
+        "authors": [
+            "Hexated",
+            "TeKuma25"
+        ],
+        "description": "Pusatfilm is a plugin that provides streaming links for movies and TV series.",
+        "fileSize": 41767,
+        "repositoryUrl": "https://github.com/permatane/Plus62",
+        "language": "id",
+        "tvTypes": [
+            "AsianDrama",
+            "TvSeries",
+            "Movie"
+        ],
+        "iconUrl": "https://t2.gstatic.com/faviconV2?client=SOCIAL&type=FAVICON&fallback_opts=TYPE,SIZE,URL&url=https://new1.pusatfilm21info.com&size=%size%",
+        "apiVersion": 1,
+        "fileHash": "sha256-a1bc89d11ec28909458f129d57f787cd6c984687bdd4f7f0e0ecf0f7083fc7e5"
+    },
+    {
+        "url": "https://raw.githubusercontent.com/permatane/Plus62/builds/Rebahin.cs3",
+        "status": 2,
+        "version": 2,
+        "name": "Rebahin",
+        "internalName": "Rebahin",
+        "authors": [
+            "Matane"
+        ],
+        "description": "Rebahin movie and TV series provider",
+        "fileSize": 20235,
+        "repositoryUrl": "https://github.com/permatane/Plus62",
+        "language": "id",
+        "tvTypes": [
+            "Movie",
+            "TvSeries"
+        ],
+        "iconUrl": "https://www.google.com/s2/favicons?domain=rebahinxxi3.mom&sz=%size%",
+        "apiVersion": 1,
+        "fileHash": "sha256-84bb21b7a8f2b8567a53a23778079a7d9d5c7114b5cdce5661762c43fd0f4f0d"
+    }
+]
