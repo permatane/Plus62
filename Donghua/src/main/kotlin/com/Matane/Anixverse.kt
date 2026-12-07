@@ -6,7 +6,7 @@ import com.lagradost.cloudstream3.utils.*
 import org.jsoup.Jsoup
 
 class Anixverse : Anichin() {
-    override var mainUrl              = "https://anixcafe.com"
+    override var mainUrl              = "https://kopidong.com"
     override var name                 = "Donghua Anixverse"
     override val hasMainPage          = true
     override var lang                 = "id"
