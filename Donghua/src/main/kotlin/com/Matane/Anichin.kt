@@ -210,16 +210,24 @@ open class Anichin : MainAPI() {
                     }
                 }
                 .amap { embed ->
-                    val host = runCatching { java.net.URI(httpsify(embed)).host }.getOrNull() ?: "unknown"
+                    val uri = runCatching { java.net.URI(httpsify(embed)) }.getOrNull()
+                    val host = uri?.host ?: "unknown"
+                    if (uri?.host.isNullOrBlank() || uri?.scheme?.lowercase() !in listOf("http", "https")) {
+                        Log.d("DonghuaExtractor", "host=$host status=INVALID_URL")
+                    }
                     val count = java.util.concurrent.atomic.AtomicInteger(0)
                     Log.d("DonghuaExtractor", "host=$host status=START")
                     try {
-                        loadExtractor(httpsify(embed), data, subtitleCallback) { link ->
+                        val matched = loadExtractor(httpsify(embed), data, subtitleCallback) { link ->
                             count.incrementAndGet()
                             callback(link)
                         }
                         val total = count.get()
-                        val status = if (total > 0) "LINK_FOUND" else "NO_LINK"
+                        val status = when {
+                            total > 0 -> "LINK_FOUND"
+                            matched -> "EXTRACTOR_MATCHED_NO_LINK"
+                            else -> "EXTRACTOR_NOT_FOUND"
+                        }
                         Log.d("DonghuaExtractor", "host=$host status=$status count=$total")
                     } catch (e: kotlinx.coroutines.CancellationException) {
                         throw e
