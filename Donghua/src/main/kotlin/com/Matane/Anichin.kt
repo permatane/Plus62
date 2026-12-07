@@ -213,7 +213,8 @@ open class Anichin : MainAPI() {
                     val uri = runCatching { java.net.URI(httpsify(embed)) }.getOrNull()
                     val host = uri?.host ?: "unknown"
                     if (uri?.host.isNullOrBlank() || uri?.scheme?.lowercase() !in listOf("http", "https")) {
-                        Log.d("DonghuaExtractor", "host=$host status=INVALID_URL")
+                        Log.d("DonghuaExtractor", "host=$host status=INVALID_URL_SKIPPED")
+                        return@amap
                     }
                     val count = java.util.concurrent.atomic.AtomicInteger(0)
                     Log.d("DonghuaExtractor", "host=$host status=START")
@@ -233,7 +234,6 @@ open class Anichin : MainAPI() {
                         throw e
                     } catch (e: Exception) {
                         Log.w("DonghuaExtractor", "host=$host status=ERROR type=${e.javaClass.simpleName} count=${count.get()}")
-                        throw e
                     }
                 }
 
