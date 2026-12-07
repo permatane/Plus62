@@ -1,5 +1,8 @@
 package com.Matane
 
+import android.util.Log
+import com.lagradost.cloudstream3.ErrorLoadingException
+
 import com.lagradost.cloudstream3.SubtitleFile
 import com.lagradost.cloudstream3.USER_AGENT
 import com.lagradost.cloudstream3.app
@@ -761,7 +764,9 @@ open class Dailymotion : ExtractorApi() {
             )
         ).forEach(callback)
     }
-    lass Morencius : StreamWishExtractor() {
+}
+
+class Morencius : StreamWishExtractor() {
     override var name = "VidHide"
     override var mainUrl = "https://morencius.com"
 }
@@ -799,6 +804,3 @@ class Turbovidhls : ExtractorApi() {
         )
     }
 }
-
-}
-
