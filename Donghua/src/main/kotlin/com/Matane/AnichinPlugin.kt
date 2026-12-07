@@ -3,7 +3,6 @@ package com.Matane
 import com.lagradost.cloudstream3.plugins.BasePlugin
 import com.lagradost.cloudstream3.plugins.CloudstreamPlugin
 import com.lagradost.cloudstream3.extractors.*
-// import android.content.Context
 
 @CloudstreamPlugin
 class AnichinPlugin: BasePlugin() {
@@ -27,14 +26,11 @@ class AnichinPlugin: BasePlugin() {
         registerExtractorAPI(Dailymotion())
         registerExtractorAPI(OkRuSSL())
         registerExtractorAPI(OkRuHTTP())
-        registerExtractorAPI(OkRuHTTP())
         registerExtractorAPI(PixelDrain())
         registerExtractorAPI(LuluStream())
         registerExtractorAPI(Rumble())
         registerExtractorAPI(Mp4Upload())
-        registerExtractorAPI(OkRuHTTP())
         registerExtractorAPI(OkRuHTTPMobile())
-        registerExtractorAPI(OkRuSSL())
         registerExtractorAPI(OkRuSSLMobile())
         registerExtractorAPI(StreamRuby())
         registerExtractorAPI(StreamTape())
