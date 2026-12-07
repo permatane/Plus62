@@ -232,7 +232,7 @@ class Yunshanid : Anichin() {
             }
         }
 
-        fun emitDirect(raw: String, mime: String = "") {
+        suspend fun emitDirect(raw: String, mime: String = "") {
             val url = normalize(raw) ?: return
             if (!seen.add(url)) return
             val path = runCatching { java.net.URI(url).path.orEmpty() }.getOrDefault("")
