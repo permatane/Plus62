@@ -197,6 +197,7 @@ open class Anichin : MainAPI() {
     ): Boolean {
 
         val document = app.get(data).document
+        Log.d("DonghuaExtractor", "provider=$name status=START mirrors=${document.select("div.mobius > select.mirror > option").size}")
         document.select("div.mobius > select.mirror > option")
                 .mapNotNull {
                     fixUrl(Jsoup.parse(base64Decode(it.attr("value"))).select("iframe").attr("src"))
@@ -208,7 +209,25 @@ open class Anichin : MainAPI() {
                         it
                     }
                 }
-                .amap { loadExtractor(httpsify(it), data, subtitleCallback, callback) }
+                .amap { embed ->
+                    val host = runCatching { java.net.URI(httpsify(embed)).host }.getOrNull() ?: "unknown"
+                    val count = java.util.concurrent.atomic.AtomicInteger(0)
+                    Log.d("DonghuaExtractor", "host=$host status=START")
+                    try {
+                        loadExtractor(httpsify(embed), data, subtitleCallback) { link ->
+                            count.incrementAndGet()
+                            callback(link)
+                        }
+                        val total = count.get()
+                        val status = if (total > 0) "LINK_FOUND" else "NO_LINK"
+                        Log.d("DonghuaExtractor", "host=$host status=$status count=$total")
+                    } catch (e: kotlinx.coroutines.CancellationException) {
+                        throw e
+                    } catch (e: Exception) {
+                        Log.w("DonghuaExtractor", "host=$host status=ERROR type=${e.javaClass.simpleName} count=${count.get()}")
+                        throw e
+                    }
+                }
 
         return true
     }
