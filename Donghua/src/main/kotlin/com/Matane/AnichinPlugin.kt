@@ -24,6 +24,8 @@ class AnichinPlugin: BasePlugin() {
         registerExtractorAPI(Swhoi())
         registerExtractorAPI(EmturbovidExtractor())
         registerExtractorAPI(Dailymotion())
+        registerExtractorAPI(Geodailymotion())
+        registerExtractorAPI(Odnoklassniki())
         registerExtractorAPI(OkRuSSL())
         registerExtractorAPI(OkRuHTTP())
         registerExtractorAPI(PixelDrain())
@@ -53,5 +55,8 @@ class AnichinPlugin: BasePlugin() {
         registerExtractorAPI(HydraxTo())   
         registerExtractorAPI(wishfast())
         registerExtractorAPI(FileMoonSx())
+        registerExtractorAPI(Morencius())
+        registerExtractorAPI(Rpmvid())
+        registerExtractorAPI(Turbovidhls())
     }
 }
