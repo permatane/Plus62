@@ -3,6 +3,7 @@ package com.Matane
 import org.jsoup.nodes.Element
 import com.lagradost.cloudstream3.*
 import com.lagradost.cloudstream3.utils.*
+import com.lagradost.cloudstream3.network.WebViewResolver
 
 class Yunshanid : Anichin() {
 
@@ -281,7 +282,33 @@ class Yunshanid : Anichin() {
             }
         }
 
-        if (!success) android.util.Log.w("Yunshanid", "No playable links in episode HTML")
+        if (!success) {
+            android.util.Log.d("Yunshanid", "No static media; trying WebView")
+            try {
+                val resolver = WebViewResolver(
+                    interceptUrl = Regex("""https://ys-stream\.b-cdn\.net/api/public/videos/[^/?#]+/renditions/[^/?#]+/stream(?:\?[^#]*)?"""),
+                    userAgent = null,
+                    useOkhttp = false,
+                    timeout = 30_000L
+                )
+                val (request, _) = resolver.resolveUsingWebView(
+                    url = data,
+                    referer = "$mainUrl/",
+                    headers = emptyMap(),
+                    method = "GET"
+                ) { false }
+                val stream = request?.url?.toString()
+                if (!stream.isNullOrBlank()) {
+                    emitDirect(stream)
+                }
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                android.util.Log.w("Yunshanid", "WebView media resolution failed", e)
+            }
+        }
+
+        if (!success) android.util.Log.w("Yunshanid", "No playable links after HTML and WebView")
         return success
     }
 }
