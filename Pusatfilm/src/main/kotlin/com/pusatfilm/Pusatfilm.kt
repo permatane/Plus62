@@ -15,9 +15,9 @@ class Pusatfilm : MainAPI() {
     companion object {
         var context: android.content.Context? = null
     }
-    override var mainUrl = "https://pusatfilm21.online"
+    override var mainUrl = "https://new1.pusatfilm21info.com"
 
-    override var name = "Pusatfilm🍖"
+    override var name = "Pusatfilm"
     override val hasMainPage = true
     override var lang = "id"
     override val supportedTypes =
