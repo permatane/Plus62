@@ -7,7 +7,6 @@ import com.lagradost.cloudstream3.utils.ExtractorLinkType
 import com.lagradost.cloudstream3.utils.Qualities
 import java.net.URLEncoder
 import com.lagradost.cloudstream3.utils.newExtractorLink
-import org.json.JSONObject
 
 class Rebahin : MainAPI() {
     override var mainUrl = "https://rebahinxxi3.mom"
@@ -19,42 +18,79 @@ class Rebahin : MainAPI() {
 
     private val cfKiller = CloudflareKiller()
 
+    private val siteHeaders get() = mapOf("Referer" to "$mainUrl/")
+
     override val mainPage = mainPageOf(
-        "$mainUrl/" to "Home"
+        "$mainUrl/movies/" to "Movies",
+        "$mainUrl/genre/westseries/" to "West Series",
+        "$mainUrl/genre/action/" to "Action",
+        "$mainUrl/genre/adventure/" to "Adventure",
+        "$mainUrl/genre/comedy/" to "Comedy",
+        "$mainUrl/genre/crime/" to "Crime",
+        "$mainUrl/genre/drama/" to "Drama",
+        "$mainUrl/1000-film-terbaik-sepanjang-masa/" to "1000 Film Terbaik Sepanjang Masa"
     )
 
-    override suspend fun getMainPage(page: Int, request: MainPageRequest): HomePageResponse {
-        val sections = mutableListOf<HomePageList>()
-        getApiSection("Movies", page, "api/movies")?.let { sections.add(it) }
-        getApiSection("TV Series", page, "api/tv")?.let { sections.add(it) }
-        return newHomePageResponse(sections)
+    private fun absolute(raw: String, base: String): String? {
+        if (raw.isBlank() || raw.startsWith("data:", true) || raw.startsWith("blob:", true)) return null
+        return runCatching {
+            java.net.URI(base).resolve(raw.trim()).takeIf {
+                it.scheme in listOf("http", "https") && !it.host.isNullOrBlank()
+            }?.toString()
+        }.getOrNull()
     }
 
-    private suspend fun getApiSection(name: String, page: Int, apiPath: String): HomePageList? {
-        val resp = app.get("$mainUrl/$apiPath?page=$page&limit=24", interceptor = cfKiller)
-        val text = resp.text ?: return null
-        val data = try { JSONObject(text).optJSONArray("data") } catch (e: Exception) { return null }
-        if (data == null) return null
-        val items = (0 until data.length()).mapNotNull { i ->
-            val item = data.optJSONObject(i) ?: return@mapNotNull null
-            val id = item.optString("id", "")
-            val title = item.optString("title", "")
-            if (id.isBlank() || title.isBlank()) return@mapNotNull null
-            val posterPath = item.optString("posterPath", "")
-            val poster = if (posterPath.isNotBlank()) "https://image.tmdb.org/t/p/w500$posterPath" else null
-            val type = item.optString("type", "movie")
-            val voteAvg = if (item.has("voteAverage")) item.optDouble("voteAverage", -1.0).let { if (it < 0) null else it } else null
-            val href = if (type == "tv") "/tv/$id" else "/movies/$id"
-            if (type == "tv")
-                newTvSeriesSearchResponse(title, fixUrl(href), TvType.TvSeries) {
-                    this.posterUrl = poster; this.score = Score.from10(voteAvg)
-                }
-            else
-                newMovieSearchResponse(title, fixUrl(href), TvType.Movie) {
-                    this.posterUrl = poster; this.score = Score.from10(voteAvg)
-                }
+    private fun imageFrom(element: org.jsoup.nodes.Element?, base: String): String? {
+        if (element == null) return null
+        for (key in listOf("data-original", "data-src", "src", "data-lazy-src")) {
+            absolute(element.attr(key), base)?.let { return it }
         }
-        return if (items.isEmpty()) null else HomePageList(name, items)
+        return null
+    }
+
+    private fun parseCards(doc: org.jsoup.nodes.Document): List<SearchResponse> {
+        val base = doc.location().ifBlank { "$mainUrl/" }
+        return doc.select("div.ml-item").mapNotNull { item ->
+            val anchor = item.selectFirst("a.ml-mask[href]") ?: return@mapNotNull null
+            val href = absolute(anchor.attr("href"), base) ?: return@mapNotNull null
+            val image = anchor.selectFirst("img.mli-thumb, img.thumb, img")
+            val title = anchor.selectFirst(".mli-info h2")?.text()?.trim()?.ifBlank { null }
+                ?: anchor.attr("title").trim().ifBlank { null }
+                ?: image?.attr("alt")?.trim()?.ifBlank { null }
+                ?: return@mapNotNull null
+            val poster = imageFrom(image, base)
+            val rating = item.selectFirst(".mli-rating")?.text()?.trim()?.toDoubleOrNull()
+            val isSeries = java.net.URI(href).path.orEmpty().contains("/series/") ||
+                item.selectFirst(".mli-eps") != null
+            if (isSeries) {
+                newTvSeriesSearchResponse(title, href, TvType.TvSeries) {
+                    posterUrl = poster
+                    posterHeaders = siteHeaders
+                    score = Score.from10(rating)
+                }
+            } else {
+                newMovieSearchResponse(title, href, TvType.Movie) {
+                    posterUrl = poster
+                    posterHeaders = siteHeaders
+                    score = Score.from10(rating)
+                    item.selectFirst(".mli-quality")?.text()?.trim()?.let { addQuality(it) }
+                }
+            }
+        }.distinctBy { it.url }
+    }
+
+    override suspend fun getMainPage(page: Int, request: MainPageRequest): HomePageResponse {
+        val category = request.data.trimEnd('/')
+        val url = if (page <= 1) "$category/" else "$category/page/$page/"
+        val doc = app.get(url, headers = siteHeaders, interceptor = cfKiller).document
+        val cards = parseCards(doc)
+        android.util.Log.d("RebahinCatalog", "page=$page cards=" + cards.size +
+            " posters=" + cards.count { !it.posterUrl.isNullOrBlank() })
+        if (cards.isEmpty() && page == 1 && doc.selectFirst("#challenge-form, #cf-challenge-running") != null) {
+            throw ErrorLoadingException("Cloudflare challenge not completed")
+        }
+        val next = doc.selectFirst("a.next[href], a.nextpostslink[href], a[rel=next]") != null
+        return newHomePageResponse(request.name, cards, hasNext = next && cards.isNotEmpty())
     }
 
     private fun findMatchingBraceAny(s: String, start: Int, close: Char): Int {
@@ -77,30 +113,11 @@ class Rebahin : MainAPI() {
 
     override suspend fun search(query: String): List<SearchResponse> {
         val encoded = URLEncoder.encode(query.trim(), "UTF-8")
-        val resp = app.get("$mainUrl/api/search?q=$encoded", interceptor = cfKiller)
-        val text = resp.text ?: return emptyList()
-        val data = try { JSONObject(text).optJSONArray("data") } catch (e: Exception) { return emptyList() }
-        if (data == null) return emptyList()
-        return (0 until data.length()).mapNotNull { i ->
-            val item = data.optJSONObject(i) ?: return@mapNotNull null
-            val id = item.optString("id", "")
-            val title = item.optString("title", "")
-            if (id.isBlank() || title.isBlank()) return@mapNotNull null
-            val posterPath = item.optString("posterPath", "")
-            val poster = if (posterPath.isNotBlank()) "https://image.tmdb.org/t/p/w500$posterPath" else null
-            val type = item.optString("type", "movie")
-            val voteAvg = if (item.has("voteAverage")) item.optDouble("voteAverage", -1.0).let { if (it < 0) null else it } else null
-            val href = if (type == "tv") "/tv/$id" else "/movies/$id"
-            if (type == "tv") {
-                newTvSeriesSearchResponse(title, fixUrl(href), TvType.TvSeries) { this.posterUrl = poster; this.score = Score.from10(voteAvg) }
-            } else {
-                newMovieSearchResponse(title, fixUrl(href), TvType.Movie) { this.posterUrl = poster; this.score = Score.from10(voteAvg) }
-            }
-        }
+        return parseCards(app.get("$mainUrl/?s=$encoded", headers = siteHeaders, interceptor = cfKiller).document)
     }
 
     override suspend fun load(url: String): LoadResponse {
-        val resp = app.get(url, interceptor = cfKiller)
+        val resp = app.get(url, headers = siteHeaders, interceptor = cfKiller)
         val doc = resp.document
         val raw = resp.text ?: ""
         val html = raw.replace("\\\"", "\"")
@@ -109,7 +126,8 @@ class Rebahin : MainAPI() {
             ?: doc.selectFirst("h1")?.text()?.trim()
             ?: throw ErrorLoadingException("Title not found")
 
-        val poster = doc.selectFirst("meta[property=og:image]")?.attr("content")?.ifBlank { null }
+        val poster = absolute(doc.selectFirst("meta[property=og:image]")?.attr("content").orEmpty(), url)
+            ?: imageFrom(doc.selectFirst(".mvic-thumb img, .mvi-thumb img, .movie-poster img, img[itemprop=image]"), url)
         val description = doc.selectFirst("meta[property=og:description]")?.attr("content")?.ifBlank { null }
         val year = Regex("(\\b20\\d{2}\\b)").find(html)?.groupValues?.getOrNull(1)?.toIntOrNull()
         val tags = Regex("\"genres\":\\[([^\\]]+)\\]").find(html)?.let { m ->
@@ -119,7 +137,7 @@ class Rebahin : MainAPI() {
         val voteAvg = Regex("\"voteAverage\":([0-9.]+)").find(html)?.groupValues?.getOrNull(1)?.toDoubleOrNull()
         val score = Score.from10(voteAvg)
 
-        val isSeries = url.contains("/tv/")
+        val isSeries = url.contains("/tv/") || url.contains("/series/")
         return if (isSeries) {
             val episodeUrls = mutableListOf<Episode>()
             val episodesMatch = Regex("\"episodes\":\\[([^\\]]+)\\]").find(html)
@@ -152,11 +170,11 @@ class Rebahin : MainAPI() {
                 }
             }
             newTvSeriesLoadResponse(title, url, TvType.TvSeries, episodeUrls) {
-                posterUrl = poster; plot = description; this.tags = tags; this.year = year; this.score = score
+                posterUrl = poster; posterHeaders = siteHeaders; plot = description; this.tags = tags; this.year = year; this.score = score
             }
         } else {
             newMovieLoadResponse(title, url, TvType.Movie, url) {
-                posterUrl = poster; plot = description; this.tags = tags; this.year = year; this.score = score
+                posterUrl = poster; posterHeaders = siteHeaders; plot = description; this.tags = tags; this.year = year; this.score = score
             }
         }
     }
@@ -167,7 +185,7 @@ class Rebahin : MainAPI() {
         subtitleCallback: (SubtitleFile) -> Unit,
         callback: (ExtractorLink) -> Unit
     ): Boolean {
-        val resp = app.get(data, interceptor = cfKiller)
+        val resp = app.get(data, headers = siteHeaders, interceptor = cfKiller)
         val raw = resp.text ?: return false
         val html = raw.replace("\\\"", "\"")
 
