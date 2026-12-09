@@ -15,6 +15,11 @@ class Donghub : Anichin() {
     override val hasDownloadSupport = true
     override val supportedTypes = setOf(TvType.Movie, TvType.Anime)
 
+    override val catalogCardSelector = "article.bs, div.listupd > article, .listupd .styleegg, .listupd .bsx"
+    override val preferDetailThumbnail = true
+    override val usePagePosterReferer = true
+    override val useSeriesPosterForEpisode = true
+
     override val mainPage = mainPageOf(
         "anime/?order=update" to "Rilisan Terbaru",
         "anime/?status=ongoing&order&order=popular" to "Paling Populer",

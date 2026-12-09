@@ -30,6 +30,24 @@ open class Anichin : MainAPI() {
         "anime/?type=movie&order=update" to "Movie"
     )
 
+    // Provider-specific poster options; leave other providers' catalog behavior intact.
+    protected open val catalogCardSelector = "article.bs, div.listupd > article"
+    protected open val preferDetailThumbnail = false
+    protected open val usePagePosterReferer = false
+    protected open val useSeriesPosterForEpisode = false
+
+    private fun posterHeadersFor(element: Element): Map<String, String> {
+        if (!usePagePosterReferer) return imageRequestHeaders
+        val page = element.ownerDocument()?.location().orEmpty().ifBlank { element.baseUri() }
+        val origin = runCatching {
+            val uri = java.net.URI(page)
+            if (uri.scheme in listOf("http", "https") && !uri.host.isNullOrBlank())
+                java.net.URI(uri.scheme, uri.rawAuthority, "/", null, null).toString()
+            else null
+        }.getOrNull()
+        return imageRequestHeaders + ("Referer" to (origin ?: "$mainUrl/"))
+    }
+
     // Avoid placeholders and prefer the actual image inside the poster card.
     // WordPress lazy-load plugins can store images in data-src or srcset.
     private fun Element.posterUrl(): String? {
@@ -40,8 +58,9 @@ open class Anichin : MainAPI() {
         }
         val keys = listOf(
             "data-src", "data-lazy-src", "data-original", "data-original-src",
-            "data-cfsrc", "data-thumb", "data-lazy", "data-echo",
-            "data-srcset", "data-lazy-srcset", "srcset", "src"
+            "data-litespeed-src", "data-cfsrc", "data-thumb", "data-lazy", "data-echo",
+            "data-image", "data-img", "data-url",
+            "data-litespeed-srcset", "data-srcset", "data-lazy-srcset", "srcset", "src"
         )
 
         fun normalize(raw: String): String? {
@@ -74,7 +93,8 @@ open class Anichin : MainAPI() {
         }
 
         fun srcsetCandidates(value: String): List<String> =
-            value.split(",").map { it.trim().substringBefore(" ").trim() }.filter { it.isNotBlank() }
+            if (value.trim().startsWith("data:", true)) emptyList() else
+                value.split(",").map { it.trim().substringBefore(" ").trim() }.filter { it.isNotBlank() }
 
         // Prefer an actual image, not an unrelated CSS background in the card.
         for (node in imageNodes) {
@@ -83,6 +103,19 @@ open class Anichin : MainAPI() {
                 if (raw.isBlank()) continue
                 val candidates = if (key.contains("srcset")) srcsetCandidates(raw) else listOf(raw)
                 for (candidate in candidates) normalize(candidate)?.let { return it }
+            }
+        }
+
+        if (usePagePosterReferer) {
+            for (node in select("noscript")) {
+                val fallback = Jsoup.parse(node.html(), baseUri())
+                for (image in fallback.select("img, picture source")) {
+                    for (key in keys) {
+                        val raw = image.attr(key)
+                        val candidates = if (key.contains("srcset")) srcsetCandidates(raw) else listOf(raw)
+                        for (candidate in candidates) normalize(candidate)?.let { return it }
+                    }
+                }
             }
         }
 
@@ -110,7 +143,7 @@ open class Anichin : MainAPI() {
 
     override suspend fun getMainPage(page: Int, request: MainPageRequest): HomePageResponse {
         val document = app.get("$mainUrl/${request.data}&page=$page", headers = imageRequestHeaders).document
-        val home = document.select("article.bs, div.listupd > article").mapNotNull { it.toSearchResult() }
+        val home = document.select(catalogCardSelector).mapNotNull { it.toSearchResult() }.distinctBy { it.url }
         Log.d("DonghuaPoster", "$name home page=$page results=${home.size} withPoster=${home.count { !it.posterUrl.isNullOrBlank() }}")
 
         return newHomePageResponse(
@@ -127,24 +160,26 @@ open class Anichin : MainAPI() {
         val anchor = selectFirst("a[href]") ?: return null
         val href = fixUrlNull(anchor.attr("href")) ?: return null
         val title = selectFirst("div.tt")?.ownText()?.trim().orEmpty()
+            .ifBlank { selectFirst(".tt h2, .tt h3, .eggtitle")?.text()?.trim().orEmpty() }
             .ifBlank { anchor.attr("title").trim() }
             .ifBlank { anchor.text().trim() }
         if (title.isBlank()) return null
-        val poster = selectFirst("div.bsx")?.posterUrl() ?: posterUrl()
+        val poster = selectFirst(".bsx, .eggthumb, .limit")?.posterUrl() ?: posterUrl()
         Log.d("DonghuaPoster", "$name search: $title | poster=${poster?.substringBefore('?') ?: "NULL"}")
         val type = if (selectFirst("div.typez")?.text().orEmpty()
                 .contains("Movie", ignoreCase = true)) TvType.Movie else TvType.Anime
 
         return newAnimeSearchResponse(title, href, type) {
             posterUrl = poster
-            posterHeaders = imageRequestHeaders
+            posterHeaders = posterHeadersFor(this@toSearchResult)
         }
     }
 
     override suspend fun search(query: String, page: Int): SearchResponseList {
         val document = app.get("$mainUrl/page/$page/?s=$query", headers = imageRequestHeaders).documentLarge
-        return document.select("article.bs, div.listupd > article")
+        return document.select(catalogCardSelector)
             .mapNotNull { it.toSearchResult() }
+            .distinctBy { it.url }
             .toNewSearchResponseList()
     }
 
@@ -152,10 +187,9 @@ open class Anichin : MainAPI() {
         val document = app.get(url, headers = imageRequestHeaders).documentLarge
         val title = document.selectFirst("h1.entry-title")?.text()?.trim().orEmpty()
         val href = document.selectFirst("div.eplister > ul > li a")?.attr("href").orEmpty()
-        val poster = document.metaPosterUrl()
-            ?: document.selectFirst("div.thumb img")?.posterUrl()
-            ?: document.selectFirst("div.thumb")?.posterUrl()
-            ?: document.selectFirst(".thumb")?.posterUrl()
+        val thumbnail = document.selectFirst(".thumb, .thumbook, .poster")?.posterUrl()
+        val poster = if (preferDetailThumbnail) thumbnail ?: document.metaPosterUrl()
+            else document.metaPosterUrl() ?: thumbnail
         Log.d("DonghuaPoster", "$name detail: $title | poster=${poster?.substringBefore('?') ?: "NULL"}")
         val description = document.selectFirst("div.entry-content")?.text()?.trim()
         val type = document.selectFirst(".spe")?.text().orEmpty()
@@ -166,7 +200,7 @@ open class Anichin : MainAPI() {
                 val episodeUrl = info.selectFirst("a")?.attr("href").orEmpty()
                 if (episodeUrl.isBlank()) return@mapNotNull null
 
-                val episodePoster = info.posterUrl()
+                val episodePoster = info.posterUrl() ?: if (useSeriesPosterForEpisode) poster else null
                 val epnum = info.selectFirst("div.epl-num")?.text()?.toIntOrNull()
 
                 newEpisode(episodeUrl) {
@@ -178,13 +212,13 @@ open class Anichin : MainAPI() {
 
             newTvSeriesLoadResponse(title, url, TvType.Anime, episodes.reversed()) {
                 posterUrl = poster
-                posterHeaders = imageRequestHeaders
+                posterHeaders = posterHeadersFor(document)
                 plot = description
             }
         } else {
             newMovieLoadResponse(title, url, TvType.Movie, href) {
                 posterUrl = poster
-                posterHeaders = imageRequestHeaders
+                posterHeaders = posterHeadersFor(document)
                 plot = description
             }
         }
