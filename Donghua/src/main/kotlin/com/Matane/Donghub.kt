@@ -43,16 +43,59 @@ class Donghub : Anichin() {
         }.getOrNull()
     }
 
+    // Image URLs are not navigation URLs: preserve the actual image host and query.
+    private fun imageUrl(raw: String, base: String): String? {
+        val value = raw.trim().replace("&amp;", "&").replace(" ", "%20")
+        if (value.isBlank() || value.startsWith("data:", true) || value.startsWith("blob:", true) ||
+            value.startsWith("javascript:", true) ||
+            listOf("placeholder", "blank.gif", "no-image", "loading.gif", "transparent.gif")
+                .any { value.contains(it, true) }) return null
+        return runCatching {
+            val origin = URI(base).takeIf { it.isAbsolute && !it.host.isNullOrBlank() }
+                ?: URI("$mainUrl/")
+            val uri = origin.resolve(value)
+            uri.takeIf { it.scheme in listOf("https", "http") && !it.host.isNullOrBlank() }?.toString()
+        }.getOrNull()
+    }
+
     private fun posterFrom(image: Element?, base: String): String? {
         if (image == null) return null
-        for (key in listOf("src", "data-src", "data-litespeed-src", "data-lazy-src", "data-original", "data-srcset", "srcset")) {
+        val keys = listOf("data-src", "data-litespeed-src", "data-lazy-src", "data-original",
+            "data-original-src", "data-cfsrc", "data-srcset", "data-litespeed-srcset", "srcset", "src")
+        for (key in keys) {
             val value = image.attr(key).trim()
-            if (value.isBlank() || value.startsWith("data:", true) || value.startsWith("blob:", true) ||
-                listOf("placeholder", "blank.gif", "no-image", "loading.gif").any { value.contains(it, true) }) continue
-            val raw = if (key.endsWith("srcset")) value.substringBefore(",").trim().substringBefore(" ") else value
-            canonicalUrl(raw, base)?.let { return it }
+            if (value.isBlank() || value.startsWith("data:", true)) continue
+            val candidates = if (key.endsWith("srcset")) value.split(",").map {
+                it.trim().substringBefore(" ")
+            }.reversed() else listOf(value)
+            for (raw in candidates) imageUrl(raw, base)?.let { return it }
         }
         return null
+    }
+
+    private fun findPoster(root: Element, selector: String, base: String): String? {
+        for (image in root.select(selector)) posterFrom(image, base)?.let { return it }
+        for (node in root.select("noscript")) {
+            val fragment = org.jsoup.Jsoup.parse(node.html(), base)
+            for (image in fragment.select("img, picture source")) posterFrom(image, base)?.let { return it }
+        }
+        return null
+    }
+
+    // One diagnostic request per provider instance, not one request per card.
+    private val posterProbeDone = java.util.concurrent.atomic.AtomicBoolean(false)
+    private suspend fun probePoster(url: String?) {
+        if (url.isNullOrBlank() || !posterProbeDone.compareAndSet(false, true)) return
+        try {
+            val result = app.head(url, headers = defaultHeaders, timeout = 8L)
+            Log.d("DonghubPoster", "image host=" + URI(url).host +
+                " contentType=" + result.headers["Content-Type"] +
+                " length=" + result.headers["Content-Length"])
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Log.w("DonghubPoster", "image probe failed: " + e.javaClass.simpleName)
+        }
     }
 
     private fun parseItems(doc: Document, selector: String): List<SearchResponse> {
@@ -60,8 +103,7 @@ class Donghub : Anichin() {
         return doc.select(selector).mapNotNull { item ->
             val a = item.selectFirst(".bsx > a") ?: return@mapNotNull null
             val href = canonicalUrl(a.attr("href"), base) ?: return@mapNotNull null
-            val poster = posterFrom(item.selectFirst(".limit img"), base)
-                ?: posterFrom(item.selectFirst(".bsx img"), base)
+            val poster = findPoster(item, ".limit img, .limit picture source, .bsx img, img", base)
             val type = item.selectFirst(".eggtype")?.text()?.trim()
                 ?: item.selectFirst(".typez")?.text()?.trim()
             val tvType = if (type.equals("Movie", true)) TvType.AnimeMovie else TvType.Anime
@@ -87,6 +129,7 @@ class Donghub : Anichin() {
         val selector = if (popular) ".listupd.popularslider article.bs" else ".listupd.normal article.bs"
         val items = parseItems(doc, selector).ifEmpty { parseItems(doc, ".listupd article.bs") }
         Log.d("DonghubPoster", "home page=$page cards=" + items.size + " posters=" + items.count { !it.posterUrl.isNullOrBlank() })
+        probePoster(items.firstOrNull { !it.posterUrl.isNullOrBlank() }?.posterUrl)
         return newHomePageResponse(request.name, items, hasNext = !popular && items.isNotEmpty())
     }
 
@@ -137,9 +180,9 @@ class Donghub : Anichin() {
         val title = doc.selectFirst("h1.entry-title")?.text()?.trim()?.ifBlank { null }
             ?: doc.selectFirst(".infolimit h2")?.text()?.trim()?.ifBlank { null }
             ?: throw ErrorLoadingException("Title not found")
-        val poster = posterFrom(doc.selectFirst(".single-info .thumb img"), base)
-            ?: posterFrom(doc.selectFirst(".thumb img"), base)
-            ?: canonicalUrl(doc.selectFirst("meta[property=og:image]")?.attr("content").orEmpty(), base)
+        val poster = findPoster(doc, ".single-info .thumb img, .thumb img, .thumb picture source", base)
+            ?: imageUrl(doc.selectFirst("meta[property=og:image]")?.attr("content").orEmpty(), base)
+        probePoster(poster)
         val synopsis = doc.select(".desc p, .entry-content p").text().trim().ifBlank { null }
         val tags = doc.select(".genxed a").mapNotNull { it.text().trim().ifBlank { null } }
         val episodes = mutableListOf<Episode>()
