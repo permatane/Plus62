@@ -37,6 +37,7 @@ class AnichinPlugin: BasePlugin() {
         registerExtractorAPI(StreamRuby())
         registerExtractorAPI(StreamTape())
         registerExtractorAPI(D0000d())
+        registerExtractorAPI(Playmogo())
         registerExtractorAPI(Cdnplayer())
         registerExtractorAPI(CdnwishCom())
         registerExtractorAPI(Gdriveplayer())  

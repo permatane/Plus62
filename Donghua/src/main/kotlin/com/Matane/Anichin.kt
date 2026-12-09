@@ -4,6 +4,7 @@ import org.jsoup.nodes.Element
 import android.util.Log
 import com.lagradost.cloudstream3.*
 import com.lagradost.cloudstream3.utils.*
+import com.lagradost.cloudstream3.utils.AppUtils.tryParseJson
 import org.jsoup.Jsoup
 
 open class Anichin : MainAPI() {
@@ -189,54 +190,209 @@ open class Anichin : MainAPI() {
         }
     }
 
-   override suspend fun loadLinks(
-            data: String,
-            isCasting: Boolean,
-            subtitleCallback: (SubtitleFile) -> Unit,
-            callback: (ExtractorLink) -> Unit
+
+    private fun mediaUrl(raw: String, base: String): String? {
+        val clean = raw.trim().replace("&amp;", "&")
+        if (clean.isBlank() || clean.startsWith("blob:", true) || clean.startsWith("data:", true)) return null
+        return runCatching { java.net.URI(base).resolve(clean) }.getOrNull()
+            ?.takeIf { it.scheme?.lowercase() in listOf("http", "https") && !it.host.isNullOrBlank() }
+            ?.toString()
+    }
+
+    private suspend fun emitMedia(
+        raw: String, base: String, label: String, quality: Int,
+        callback: (ExtractorLink) -> Unit
+    ) {
+        val url = mediaUrl(raw, base) ?: return
+        val path = java.net.URI(url).path.orEmpty()
+        if (path.endsWith(".m3u8", true)) {
+            val links = M3u8Helper.generateM3u8(label, url, base)
+            if (links.isNotEmpty()) {
+                links.forEach(callback)
+                return
+            }
+        }
+        callback(newExtractorLink(label, label, url,
+            if (path.endsWith(".m3u8", true)) ExtractorLinkType.M3U8 else ExtractorLinkType.VIDEO) {
+            this.referer = base
+            this.quality = quality
+        })
+    }
+
+    // Host-specific alternatives from the supplied Anichin reference.
+    private suspend fun extractReference(
+        url: String, callback: (ExtractorLink) -> Unit
+    ) {
+        val host = java.net.URI(url).host.orEmpty().lowercase()
+        val unknown = Qualities.Unknown.value
+        fun domain(value: String) = host == value || host.endsWith(".$value")
+        when {
+            domain("rumble.com") -> {
+                val id = Regex("""(?:embed/|v=)([a-zA-Z0-9]+)""").find(url)?.groupValues?.get(1) ?: return
+                val result = tryParseJson<Map<String, Any?>>(app.get(
+                    "https://rumble.com/embedJS/u3/?request=video&v=$id"
+                ).text) ?: return
+                val variants = result["ua"] as? Map<*, *> ?: return
+                for ((key, value) in variants) {
+                    val first = (value as? List<*>)?.firstOrNull() ?: continue
+                    val stream = when (first) {
+                        is String -> first
+                        is Map<*, *> -> (first["url"] ?: first["u"])?.toString()
+                        else -> null
+                    } ?: continue
+                    emitMedia(stream, url, "Rumble", key.toString().toIntOrNull() ?: unknown, callback)
+                }
+            }
+            domain("ok.ru") -> {
+                val doc = app.get(url, referer = "$mainUrl/").document
+                val opts = doc.selectFirst("[data-options]")?.attr("data-options") ?: return
+                val root = tryParseJson<Map<String, Any?>>(opts) ?: return
+                val flash = root["flashvars"] as? Map<*, *> ?: return
+                val raw = flash["metadata"]
+                val metadata = (raw as? Map<*, *>) ?: (raw as? String)?.let {
+                    tryParseJson<Map<String, Any?>>(it)
+                } ?: return
+                for (video in metadata["videos"] as? List<*> ?: emptyList<Any>()) {
+                    val item = video as? Map<*, *> ?: continue
+                    val stream = item["url"] as? String ?: continue
+                    val quality = when (item["name"]?.toString()?.lowercase()) {
+                        "full" -> 1080
+                        "hd" -> 720
+                        "sd" -> 480
+                        "low" -> 360
+                        "lowest", "mobile" -> 240
+                        else -> unknown
+                    }
+                    emitMedia(stream, url, "OK.ru", quality, callback)
+                }
+            }
+            domain("dailymotion.com") -> {
+                val id = Regex("""(?:video=|/video/)([a-zA-Z0-9]+)""").find(url)?.groupValues?.get(1) ?: return
+                val meta = tryParseJson<Map<String, Any?>>(app.get(
+                    "https://www.dailymotion.com/player/metadata/video/$id"
+                ).text) ?: return
+                val qualities = meta["qualities"] as? Map<*, *> ?: return
+                val stream = ((qualities["auto"] as? List<*>)?.firstOrNull() as? Map<*, *>)
+                    ?.get("url") as? String ?: return
+                emitMedia(stream, "https://www.dailymotion.com/", "Dailymotion", unknown, callback)
+            }
+            domain("odysee.com") && url.contains("/embed/") -> {
+                val path = java.net.URLDecoder.decode(url.substringAfter("/embed/").substringBefore("?"), "UTF-8")
+                val uri = "lbry://" + path.replace(":", "#")
+                val query = url.substringAfter("?", "")
+                fun param(key: String) = Regex("""(?:^|&)$key=([^&]+)""").find(query)?.groupValues?.get(1)
+                val params = mutableMapOf<String, Any>("uri" to uri, "save_file" to false)
+                param("signature")?.let { params["signature"] = it }
+                param("signature_ts")?.let { params["signature_ts"] = it }
+                val result = tryParseJson<Map<String, Any?>>(app.post(
+                    "https://api.na-backend.odysee.com/api/v1/proxy?m=get",
+                    json = mapOf("jsonrpc" to "2.0", "method" to "get", "params" to params)
+                ).text) ?: return
+                val stream = (result["result"] as? Map<*, *>)?.get("streaming_url") as? String ?: return
+                emitMedia(stream, "https://odysee.com/", "Odysee", unknown, callback)
+            }
+            domain("d.tube") -> {
+                val id = Regex("""[?&]v=([^&]+)""").find(url)?.groupValues?.get(1) ?: return
+                if (!id.matches(Regex("""[a-zA-Z0-9_-]+"""))) return
+                for (server in listOf("https://nas1.d.tube", "https://nas2.d.tube")) {
+                    val links = M3u8Helper.generateM3u8("D-Tube", "$server/videos/$id/master.m3u8", "https://play.d.tube/")
+                    if (links.isNotEmpty()) {
+                        links.forEach(callback)
+                        return
+                    }
+                }
+            }
+        }
+    }
+
+    private suspend fun extractPageMedia(url: String, referer: String, callback: (ExtractorLink) -> Unit) {
+        val response = app.get(url, referer = referer)
+        val label = java.net.URI(url).host.orEmpty().ifBlank { "Server" }
+        val candidates = linkedSetOf<String>()
+        response.document.select("video[src], video source[src]").forEach {
+            mediaUrl(it.attr("src"), url)?.let { stream -> candidates.add(stream) }
+        }
+        val html = response.text
+        val unpacked = if (html.contains("eval(function(p,a,c,k,e,d)")) getAndUnpack(html).orEmpty() else ""
+        val pattern = Regex("""https?://[^\s"'<>\\]+\.m3u8[^\s"'<>\\]*""", RegexOption.IGNORE_CASE)
+        pattern.findAll(unpacked + "\n" + html).forEach { match ->
+            mediaUrl(match.value, url)?.let { candidates.add(it) }
+        }
+        for (stream in candidates) emitMedia(stream, url, label, Qualities.Unknown.value, callback)
+    }
+
+    override suspend fun loadLinks(
+        data: String,
+        isCasting: Boolean,
+        subtitleCallback: (SubtitleFile) -> Unit,
+        callback: (ExtractorLink) -> Unit
     ): Boolean {
+        val page = fixUrl(data)
+        val document = app.get(page).document
+        val candidates = linkedSetOf<String>()
+        val seenEmbeds = mutableSetOf<String>()
+        val seenMedia = mutableSetOf<String>()
+        fun add(raw: String, base: String = page) {
+            mediaUrl(raw, base)?.let { candidates.add(it) }
+        }
+        val emit: (ExtractorLink) -> Unit = { link ->
+            if (seenMedia.add(link.url)) callback(link)
+        }
 
-        val document = app.get(data).document
-        Log.d("DonghuaExtractor", "provider=$name status=START mirrors=${document.select("div.mobius > select.mirror > option").size}")
-        document.select("div.mobius > select.mirror > option")
-                .mapNotNull {
-                    fixUrl(Jsoup.parse(base64Decode(it.attr("value"))).select("iframe").attr("src"))
-                }
-                .amap {
-                    if (it.startsWith(mainUrl)) {
-                        app.get(it, referer = "$mainUrl/").document.select("iframe").attr("src")
-                    } else {
-                        it
-                    }
-                }
-                .amap { embed ->
-                    val uri = runCatching { java.net.URI(httpsify(embed)) }.getOrNull()
-                    val host = uri?.host ?: "unknown"
-                    if (uri?.host.isNullOrBlank() || uri?.scheme?.lowercase() !in listOf("http", "https")) {
-                        Log.d("DonghuaExtractor", "host=$host status=INVALID_URL_SKIPPED")
-                        return@amap
-                    }
-                    val count = java.util.concurrent.atomic.AtomicInteger(0)
-                    Log.d("DonghuaExtractor", "host=$host status=START")
-                    try {
-                        val matched = loadExtractor(httpsify(embed), data, subtitleCallback) { link ->
-                            count.incrementAndGet()
-                            callback(link)
-                        }
-                        val total = count.get()
-                        val status = when {
-                            total > 0 -> "LINK_FOUND"
-                            matched -> "EXTRACTOR_MATCHED_NO_LINK"
-                            else -> "EXTRACTOR_NOT_FOUND"
-                        }
-                        Log.d("DonghuaExtractor", "host=$host status=$status count=$total")
-                    } catch (e: kotlinx.coroutines.CancellationException) {
-                        throw e
-                    } catch (e: Exception) {
-                        Log.w("DonghuaExtractor", "host=$host status=ERROR type=${e.javaClass.simpleName} count=${count.get()}")
-                    }
-                }
+        document.select("#embed_holder iframe[src], .player-embed iframe[src], #pembed iframe[src]").forEach {
+            add(it.attr("src"))
+        }
+        document.select("select.mirror option").forEach { option ->
+            val value = option.attr("value").trim()
+            if (value.startsWith("http://", true) || value.startsWith("https://", true) || value.startsWith("//")) {
+                add(value)
+            } else if (value.length >= 10) {
+                val decoded = runCatching { base64Decode(value) }.getOrNull().orEmpty()
+                val fragment = Jsoup.parse(decoded, page)
+                fragment.select("iframe[src], video[src], video source[src]").forEach { add(it.attr("src")) }
+                if (decoded.startsWith("http://", true) || decoded.startsWith("https://", true) || decoded.startsWith("//")) add(decoded)
+            }
+        }
 
-        return true
+        suspend fun attempt(block: suspend () -> Unit) {
+            try {
+                block()
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Log.w("DonghuaExtractor", "Playback attempt failed: " + e.javaClass.simpleName)
+            }
+        }
+
+        suspend fun resolve(raw: String, referer: String, depth: Int = 0) {
+            val url = mediaUrl(raw, referer) ?: return
+            if (!seenEmbeds.add(url)) return
+            val uri = java.net.URI(url)
+            val host = uri.host.orEmpty()
+            val path = uri.path.orEmpty()
+            if (path.endsWith(".m3u8", true) || path.endsWith(".mp4", true)) {
+                attempt { emitMedia(url, referer, host, Qualities.Unknown.value, emit) }
+                return
+            }
+            if (depth < 2 && host.equals(java.net.URI(mainUrl).host, true)) {
+                attempt {
+                    app.get(url, referer = referer).document.select("iframe[src]").forEach {
+                        resolve(it.attr("src"), url, depth + 1)
+                    }
+                }
+            }
+            val before = seenMedia.size
+            // Keep shared Cloudstream extractors available, even for hosts with custom alternatives.
+            attempt { extractReference(url, emit) }
+            if (seenMedia.size == before) attempt {
+                loadExtractor(url, referer, subtitleCallback, emit)
+            }
+            if (seenMedia.size == before) attempt { extractPageMedia(url, referer, emit) }
+            Log.d("DonghuaExtractor", "host=$host links=" + (seenMedia.size - before))
+        }
+
+        for (url in candidates) resolve(url, page)
+        Log.d("DonghuaExtractor", "provider=$name mirrors=" + candidates.size + " links=" + seenMedia.size)
+        return seenMedia.isNotEmpty()
     }
 }

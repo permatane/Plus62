@@ -26,7 +26,6 @@ import com.lagradost.cloudstream3.extractors.VidStack
 import com.lagradost.cloudstream3.extractors.VidhideExtractor
 import com.lagradost.cloudstream3.extractors.Gdriveplayer
 import com.lagradost.cloudstream3.extractors.Filesim
-import com.lagradost.cloudstream3.extractors.LuluStream
 import com.lagradost.cloudstream3.extractors.StreamSB
 import com.lagradost.cloudstream3.newSubtitleFile
 import com.lagradost.cloudstream3.utils.*
@@ -143,16 +142,6 @@ class waaw : StreamSB() {
     override var mainUrl = "https://waaw.to"
 }
 
-class Lulustream1 : LuluStream() {
-    override val name = "Lulustream"
-    override val mainUrl = "https://lulustream.com"
-}
-
-class Lulustream2 : LuluStream() {
-    override val name = "Lulustream"
-    override val mainUrl = "https://kinoger.pw"
-}
-
 class FileMoonSx : Filesim() {
     override val mainUrl = "https://filemoon.sx"
     override val name = "FileMoonSx"
@@ -163,17 +152,9 @@ class Vidtren: Gdriveplayer() {
     override val mainUrl: String = "https://anichin.stream"
 }
 
-class P2pstream : VidStack() {
-    override var mainUrl = "https://animekhor.p2pstream.vip"
-}
-
 class Filelions : VidhideExtractor() {
     override var name = "Filelions"
     override var mainUrl = "https://filelions.live"
-}
-
-class embedwish : StreamWishExtractor() {
-    override var mainUrl = "https://embedwish.com"
 }
 
 class Swhoi : StreamWishExtractor() {
