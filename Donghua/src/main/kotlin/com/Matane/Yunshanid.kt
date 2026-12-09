@@ -218,69 +218,26 @@ class Yunshanid : Anichin() {
         subtitleCallback: (SubtitleFile) -> Unit,
         callback: (ExtractorLink) -> Unit
     ): Boolean {
-        var success = false
         val document = app.get(data).document
-        val seen = mutableSetOf<String>()
-
-        fun normalize(raw: String): String? {
-            val value = raw.trim()
-            if (value.isBlank() || value.startsWith("blob:", true) ||
-                value.startsWith("data:", true) || value.startsWith("about:", true)) return null
-            return runCatching {
-                java.net.URI(data).resolve(value).toString()
-            }.getOrNull()?.takeIf {
-                it.startsWith("https://", true) || it.startsWith("http://", true)
-            }
+        val candidates = linkedSetOf<String>()
+        val direct = linkedMapOf<String, String>()
+        document.select("video[src], video source[src]").forEach {
+            direct[it.attr("src")] = it.attr("type")
         }
-
-        suspend fun emitDirect(raw: String, mime: String = "") {
-            val url = normalize(raw) ?: return
-            if (!seen.add(url)) return
-            val path = runCatching { java.net.URI(url).path.orEmpty() }.getOrDefault("")
-            val quality = Regex("""/(\d{3,4})p(?:/|$)""")
-                .find(path)?.groupValues?.getOrNull(1)?.toIntOrNull()
-                ?: Qualities.Unknown.value
-            val type = if (path.endsWith(".m3u8", true) || mime.contains("mpegurl", true))
-                ExtractorLinkType.M3U8 else ExtractorLinkType.VIDEO
-            callback(newExtractorLink(name, name, url, type) {
-                this.referer = data
-                this.quality = quality
-            })
-            success = true
+        document.select("iframe[src], iframe[data-src]").forEach {
+            candidates.add(it.attr("data-src").ifBlank { it.attr("src") })
         }
-
-        suspend fun extract(raw: String) {
-            val url = normalize(raw) ?: return
-            if (!seen.add(url)) return
-            loadExtractor(url, data, subtitleCallback) { link ->
-                callback(link)
-                success = true
-            }
-        }
-
-        document.select("video[src], video source[src]").forEach { element ->
-            emitDirect(element.attr("src"), element.attr("type"))
-        }
-
-        document.select("iframe[src], iframe[data-src]").forEach { iframe ->
-            val src = iframe.attr("src").ifBlank { iframe.attr("data-src") }
-            runCatching { extract(src) }
-        }
-
-        document.select("select option[value]").forEach { option ->
-            val value = option.attr("value").trim()
+        document.select("select option[value]").forEach {
+            val value = it.attr("value").trim()
             if (value.startsWith("http://", true) || value.startsWith("https://", true) ||
-                value.startsWith("//")) {
-                runCatching { extract(value) }
-            }
+                value.startsWith("//")) candidates.add(value)
         }
-
         val embedPattern = Regex("""['"](https?://[^'"]*(?:gdrive|blogger|ok\.ru|dailymotion|okru|player|vkvideo\.ru)[^'"]*)['"]""")
         document.select("script").forEach { script ->
-            embedPattern.findAll(script.data()).forEach { match ->
-                runCatching { extract(match.groupValues[1]) }
-            }
+            embedPattern.findAll(script.data()).forEach { match -> candidates.add(match.groupValues[1]) }
         }
+
+        var success = resolvePlayback(data, candidates, subtitleCallback, callback, direct)
 
         if (!success) {
             android.util.Log.d("Yunshanid", "No static media; trying WebView")
@@ -299,7 +256,7 @@ class Yunshanid : Anichin() {
                 ) { false }
                 val stream = request?.url?.toString()
                 if (!stream.isNullOrBlank()) {
-                    emitDirect(stream)
+                    success = resolvePlayback(data, emptyList(), subtitleCallback, callback, mapOf(stream to ""))
                 }
             } catch (e: kotlinx.coroutines.CancellationException) {
                 throw e

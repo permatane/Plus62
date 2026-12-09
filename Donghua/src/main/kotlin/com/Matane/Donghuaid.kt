@@ -3,7 +3,6 @@ package com.Matane
 import org.jsoup.nodes.Element
 import com.lagradost.cloudstream3.*
 import com.lagradost.cloudstream3.utils.*
-import org.jsoup.Jsoup
 
 class Donghuaid : Anichin() {
 
@@ -112,35 +111,5 @@ class Donghuaid : Anichin() {
                 this.plot = description
             }
         }
-    }
-
-    // ==========================================
-    // Override loadLinks — seperti Kazefuri tapi TANPA .amap (deprecated)
-    // Hydrax otomatis ditangani oleh class Hydrax di Extractor.kt
-    // ==========================================
-    override suspend fun loadLinks(
-        data: String,
-        isCasting: Boolean,
-        subtitleCallback: (SubtitleFile) -> Unit,
-        callback: (ExtractorLink) -> Unit
-    ): Boolean {
-        val document = app.get(data).document
-
-        document.select("div.mobius > select.mirror > option")
-            .mapNotNull {
-                fixUrl(Jsoup.parse(base64Decode(it.attr("value"))).select("iframe").attr("src"))
-            }
-            .map {
-                if (it.startsWith(mainUrl)) {
-                    runCatching {
-                        app.get(it, referer = "$mainUrl/").document.select("iframe").attr("src")
-                    }.getOrDefault(it)
-                } else it
-            }
-            .map { httpsify(it) }
-            // ✅ .forEach BUKAN .amap (deprecated di Plus62)
-            .forEach { loadExtractor(it, data, subtitleCallback, callback) }
-
-        return true
     }
 }

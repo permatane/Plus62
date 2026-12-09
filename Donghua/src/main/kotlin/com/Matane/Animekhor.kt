@@ -1,6 +1,5 @@
 package com.Matane
 
-import com.lagradost.api.Log
 import org.jsoup.nodes.Element
 import com.lagradost.cloudstream3.*
 import com.lagradost.cloudstream3.utils.*
@@ -111,25 +110,6 @@ open class Animekhor : Anichin() {
                 this.plot = description
             }
         }
-    }
-
-    override suspend fun loadLinks(data: String, isCasting: Boolean, subtitleCallback: (SubtitleFile) -> Unit, callback: (ExtractorLink) -> Unit): Boolean {
-        val document = app.get(data).documentLarge
-        document.select(".mobius option").forEach { server->
-            val base64 = server.attr("value")
-            val regex = Regex("""src=["']([^"']+)["']""",RegexOption.IGNORE_CASE)
-            val decodedUrl = base64Decode(base64)
-            val matchResult = regex.find(decodedUrl)
-            var url = matchResult?.groups?.get(1)?.value ?: "Not found"
-            if (url.startsWith("//"))
-            {
-                    url= httpsify(url)
-            }
-            Log.d("Phisher",url)
-                loadExtractor(url, referer = mainUrl, subtitleCallback, callback)
-
-        }
-        return true
     }
 
     private fun Element.getsrcAttribute(): String {

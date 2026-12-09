@@ -328,30 +328,54 @@ open class Anichin : MainAPI() {
         callback: (ExtractorLink) -> Unit
     ): Boolean {
         val page = fixUrl(data)
-        val document = app.get(page).document
+        val document = app.get(page).documentLarge
         val candidates = linkedSetOf<String>()
-        val seenEmbeds = mutableSetOf<String>()
-        val seenMedia = mutableSetOf<String>()
-        fun add(raw: String, base: String = page) {
-            mediaUrl(raw, base)?.let { candidates.add(it) }
+        val direct = linkedMapOf<String, String>()
+        fun add(raw: String) {
+            mediaUrl(raw, page)?.let { candidates.add(it) }
         }
-        val emit: (ExtractorLink) -> Unit = { link ->
-            if (seenMedia.add(link.url)) callback(link)
+        fun addDirect(raw: String, mime: String) {
+            mediaUrl(raw, page)?.let { direct[it] = mime }
         }
-
-        document.select("#embed_holder iframe[src], .player-embed iframe[src], #pembed iframe[src]").forEach {
-            add(it.attr("src"))
+        fun collect(fragment: Element) {
+            fragment.select("iframe[src], iframe[data-src]").forEach {
+                add(it.attr("data-src").ifBlank { it.attr("src") })
+            }
+            fragment.select("video[src], video source[src]").forEach {
+                addDirect(it.attr("src"), it.attr("type"))
+            }
         }
-        document.select("select.mirror option").forEach { option ->
-            val value = option.attr("value").trim()
+        document.select("#embed_holder, .player-embed, #pembed, #player, #playerembed").forEach { collect(it) }
+        document.select("video[src], video source[src]").forEach {
+            addDirect(it.attr("src"), it.attr("type"))
+        }
+        document.select("select.mirror option, .mobius option, div.server-item a[data-hash]").forEach { option ->
+            val value = option.attr("data-hash").ifBlank { option.attr("value") }.trim()
             if (value.startsWith("http://", true) || value.startsWith("https://", true) || value.startsWith("//")) {
                 add(value)
             } else if (value.length >= 10) {
-                val decoded = runCatching { base64Decode(value) }.getOrNull().orEmpty()
-                val fragment = Jsoup.parse(decoded, page)
-                fragment.select("iframe[src], video[src], video source[src]").forEach { add(it.attr("src")) }
-                if (decoded.startsWith("http://", true) || decoded.startsWith("https://", true) || decoded.startsWith("//")) add(decoded)
+                val decoded = runCatching { base64Decode(value) }.getOrNull().orEmpty().trim()
+                if (decoded.startsWith("http://", true) || decoded.startsWith("https://", true) || decoded.startsWith("//")) {
+                    add(decoded)
+                } else {
+                    collect(Jsoup.parse(decoded, page))
+                }
             }
+        }
+        return resolvePlayback(page, candidates, subtitleCallback, callback, direct)
+    }
+
+    protected suspend fun resolvePlayback(
+        page: String,
+        candidates: Collection<String>,
+        subtitleCallback: (SubtitleFile) -> Unit,
+        callback: (ExtractorLink) -> Unit,
+        direct: Map<String, String> = emptyMap()
+    ): Boolean {
+        val seenEmbeds = mutableSetOf<String>()
+        val seenMedia = java.util.concurrent.ConcurrentHashMap.newKeySet<String>()
+        val emit: (ExtractorLink) -> Unit = { link ->
+            if (seenMedia.add(link.url)) callback(link)
         }
 
         suspend fun attempt(block: suspend () -> Unit) {
@@ -391,6 +415,24 @@ open class Anichin : MainAPI() {
             Log.d("DonghuaExtractor", "host=$host links=" + (seenMedia.size - before))
         }
 
+        for ((raw, mime) in direct) {
+            val url = mediaUrl(raw, page) ?: continue
+            val uri = java.net.URI(url)
+            val label = uri.host.orEmpty().ifBlank { name }
+            val quality = Regex("""/(\d{3,4})p(?:/|$)""").find(uri.path.orEmpty())
+                ?.groupValues?.getOrNull(1)?.toIntOrNull() ?: Qualities.Unknown.value
+            attempt {
+                if (mime.contains("mpegurl", true) && !uri.path.orEmpty().endsWith(".m3u8", true)) {
+                    emit(newExtractorLink(label, label, url, ExtractorLinkType.M3U8) {
+                        this.referer = page
+                        this.quality = quality
+                    })
+                } else {
+                    emitMedia(url, page, label, quality, emit)
+                }
+            }
+            if (seenMedia.contains(url)) seenEmbeds.add(url)
+        }
         for (url in candidates) resolve(url, page)
         Log.d("DonghuaExtractor", "provider=$name mirrors=" + candidates.size + " links=" + seenMedia.size)
         return seenMedia.isNotEmpty()

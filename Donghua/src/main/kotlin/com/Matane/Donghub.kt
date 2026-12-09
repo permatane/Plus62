@@ -3,7 +3,6 @@ package com.Matane
 import org.jsoup.nodes.Element
 import com.lagradost.cloudstream3.*
 import com.lagradost.cloudstream3.utils.*
-import org.jsoup.Jsoup
 
 class Donghub : Anichin() {
     companion object {
@@ -24,25 +23,4 @@ class Donghub : Anichin() {
         "anime/?type=movie&order=update" to "Movie",
         "anime/?" to "Semua Donghua"
     )
-
- 
-    override suspend fun loadLinks(
-        data: String,
-        isCasting: Boolean,
-        subtitleCallback: (SubtitleFile) -> Unit,
-        callback: (ExtractorLink) -> Unit
-    ): Boolean {
-        val document = app.get(data).document
-        document.select(".mobius option").forEach { item ->
-            val base64 = item.attr("value")
-            if (base64.isNotBlank()) {
-                val decoded = base64Decode(base64)
-                val doc = Jsoup.parse(decoded)
-                val iframe = doc.select("iframe").attr("src")
-                loadExtractor(fixUrl(iframe), subtitleCallback, callback)
-            }
-        }
-        return true
-    }
-
 }

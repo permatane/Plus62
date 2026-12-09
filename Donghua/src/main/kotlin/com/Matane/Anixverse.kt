@@ -3,7 +3,6 @@ package com.Matane
 import org.jsoup.nodes.Element
 import com.lagradost.cloudstream3.*
 import com.lagradost.cloudstream3.utils.*
-import org.jsoup.Jsoup
 
 class Anixverse : Anichin() {
     override var mainUrl              = "https://kopidong.com"
@@ -23,31 +22,4 @@ class Anixverse : Anichin() {
         "/anime/?status=upcoming&sub=" to "Upcoming",
 
     )
-
-
-   override suspend fun loadLinks(
-            data: String,
-            isCasting: Boolean,
-            subtitleCallback: (SubtitleFile) -> Unit,
-            callback: (ExtractorLink) -> Unit
-    ): Boolean {
-
-        val document = app.get(data).document
-        document.select("div.mobius > select.mirror > option")
-                .mapNotNull {
-                    fixUrl(Jsoup.parse(base64Decode(it.attr("value"))).select("iframe").attr("src"))
-                }
-                .amap {
-                    if (it.startsWith(mainUrl)) {
-                        app.get(it, referer = "$mainUrl/").document.select("iframe").attr("src")
-                    } else {
-                        it
-                    }
-                }
-                .amap { loadExtractor(httpsify(it), data, subtitleCallback, callback) }
-
-        return true
-    }
 }
-
-

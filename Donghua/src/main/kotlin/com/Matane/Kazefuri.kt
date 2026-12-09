@@ -3,7 +3,6 @@ package com.Matane
 import org.jsoup.nodes.Element
 import com.lagradost.cloudstream3.*
 import com.lagradost.cloudstream3.utils.*
-import org.jsoup.Jsoup
 
 class Kazefuri : Anichin() {
     override var mainUrl              = "https://sv4.kazefuri.cloud"
@@ -19,31 +18,4 @@ class Kazefuri : Anichin() {
         "anime/?" to "Donghua",
         "anime/?status=&type=movie&page=" to "Movies",
     )
-
-
-   override suspend fun loadLinks(
-            data: String,
-            isCasting: Boolean,
-            subtitleCallback: (SubtitleFile) -> Unit,
-            callback: (ExtractorLink) -> Unit
-    ): Boolean {
-
-        val document = app.get(data).document
-        document.select("div.mobius > select.mirror > option")
-                .mapNotNull {
-                    fixUrl(Jsoup.parse(base64Decode(it.attr("value"))).select("iframe").attr("src"))
-                }
-                .amap {
-                    if (it.startsWith(mainUrl)) {
-                        app.get(it, referer = "$mainUrl/").document.select("iframe").attr("src")
-                    } else {
-                        it
-                    }
-                }
-                .amap { loadExtractor(httpsify(it), data, subtitleCallback, callback) }
-
-        return true
-    }
 }
-
-
