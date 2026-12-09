@@ -26,7 +26,7 @@ class Ngefilm : MainAPI() {
             setOf(TvType.Movie, TvType.TvSeries, TvType.Anime, TvType.AsianDrama)
 
 	private suspend fun updateToLatestDomain() {
-        if (mainUrl.contains("ngefilm.live")) {
+        if (mainUrl.contains("ngefilm.store")) {
             val doc = app.get(mainUrl).document
             // Cari link domain baru 
             val newLink = doc.selectFirst("a[href*='ngefilm'], strong a, p a[href^='https://']")?.attr("href")
