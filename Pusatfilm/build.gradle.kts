@@ -1,5 +1,5 @@
 // use an integer for version numbers
-version = 10
+version = 11
 
 cloudstream {
     // All of these properties are optional, you can safely remove them
@@ -21,5 +21,5 @@ cloudstream {
         "Movie",
     )
 
-    iconUrl = "https://t2.gstatic.com/faviconV2?client=SOCIAL&type=FAVICON&fallback_opts=TYPE,SIZE,URL&url=https://v1.pusatfilm21info.net&size=%size%"
+    iconUrl = "https://t2.gstatic.com/faviconV2?client=SOCIAL&type=FAVICON&fallback_opts=TYPE,SIZE,URL&url=https://new1.pusatfilm21info.com&size=%size%"
 }
