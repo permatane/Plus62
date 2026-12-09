@@ -21,9 +21,9 @@ class Nomat : MainAPI() {
     companion object {
         var context: android.content.Context? = null
     }
-    override var mainUrl = "https://nomat.site"
+    override var mainUrl = "https://nomat.world"
     private var directUrl: String? = null
-    override var name = "Nomat🎟"
+    override var name = "Nomat"
     override val hasMainPage = true
     override var lang = "id"
     override val supportedTypes =
